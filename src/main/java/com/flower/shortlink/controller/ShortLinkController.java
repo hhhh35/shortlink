@@ -2,6 +2,7 @@ package com.flower.shortlink.controller;
 
 import com.flower.shortlink.service.ShortLinkService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.HashMap;
@@ -12,6 +13,10 @@ public class ShortLinkController {
 
     @Autowired
     private ShortLinkService shortLinkService;
+
+    /** 对外访问基地址，部署时通过配置覆盖，避免硬编码 localhost */
+    @Value("${shortlink.base-url:http://localhost:8080}")
+    private String baseUrl;
 
     // 生成短链接的接口，路径改为 /api/links
     @PostMapping("/api/links")
@@ -31,7 +36,7 @@ public class ShortLinkController {
         response.put("code", 200);
         response.put("message", "success");
         response.put("shortCode", shortCode);
-        response.put("shortUrl", "http://localhost:8080/" + shortCode); // 这里的短链地址也不带 api 了
+        response.put("shortUrl", baseUrl + "/" + shortCode); // 基地址由配置注入
 
         return response;
     }
@@ -80,7 +85,7 @@ public class ShortLinkController {
             response.put("code", 200);
             response.put("shortCode", shortCode);
             response.put("longUrl", longUrl);
-            response.put("shortUrl", "http://localhost:8080/" + shortCode);
+            response.put("shortUrl", baseUrl + "/" + shortCode);
             response.put("totalPv", shortLinkService.getStats(shortCode));
         }
         return response;

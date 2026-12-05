@@ -7,6 +7,13 @@ spring:
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
     url: jdbc:mysql://localhost:3306/shortlink?useUnicode=true&characterEncoding=utf-8&serverTimezone=Asia/Shanghai
-    username: root
-    # ?? ???????? MySQL ????????? 123456
-    password: 123456
+    username: appuser
+    # 使用专用最小权限账号，禁用 root 业务访问
+    password: ShortLink@2026
+
+shortlink:
+  # 对外访问基地址，部署到服务器时按实际地址配置
+  base-url: http://192.168.1.10:8080
+  rate-limit:
+    # 每个 IP 每分钟最大请求数，压测时可通过 --shortlink.rate-limit.max-per-minute 覆盖
+    max-per-minute: 60
