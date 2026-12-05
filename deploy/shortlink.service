@@ -1,0 +1,18 @@
+[Unit]
+Description=ShortLink Service
+After=network.target mysql.service redis-server.service
+Wants=mysql.service redis-server.service
+
+[Service]
+Type=simple
+User=czl
+WorkingDirectory=/opt/shortlink
+ExecStart=/usr/bin/java -Xms256m -Xmx512m -jar /opt/shortlink/app/app.jar
+SuccessExitStatus=143
+Restart=always
+RestartSec=5
+StandardOutput=append:/opt/shortlink/logs/app.log
+StandardError=append:/opt/shortlink/logs/app.log
+
+[Install]
+WantedBy=multi-user.target
