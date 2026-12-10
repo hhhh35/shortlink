@@ -3,7 +3,7 @@
 | 项目 | 内容 |
 |---|---|
 | 被测系统 | ShortLink 短链接服务（Spring Boot 3.2.5 + MySQL 8.0 + Redis 6.0） |
-| 被测版本 | `shortlink-0.0.1-SNAPSHOT`，commit `<填 commit>` |
+| 被测版本 | `shortlink-0.0.1-SNAPSHOT`，commit `7dc0dbb` |
 | 测试类型 | 接口功能测试、异常与误用测试、缓存与数据一致性验证、容量与故障注入验证 |
 | 测试周期 | 2026-06 ~ 2026-09 |
 | 测试环境 | VMware 虚拟机 2 核 4G，Ubuntu 22.04 Server，OpenJDK 17，MySQL 8.0，Redis 6.0，systemd 托管，JVM `-Xms256m -Xmx512m` |
@@ -82,11 +82,11 @@
 
 | 编号 | 截图 | 关键证据 |
 |---|---|---|
-| 冒烟 | [10-smoke.png](screenshots/10-smoke.png) | 生成 `shortCode=8` → 302 → stats/info 的 PV 均为 1 |
-| SL-03 | [11-sli03.png](screenshots/11-sli03.png) | `HTTP/1.1 200` 但 body 为 `code:400` |
-| SL-05 | [12-sli05.png](screenshots/12-sli05.png) | 基线 PV=2；3 次 `/info` 后 PV=5，且 info 自身返回的 PV 依次 2→3→4 |
-| SL-06 | [13-sli06.png](screenshots/13-sli06.png) | 生成 `code:200`，访问返回 `HTTP 200` + `code:999` |
-| SL-07 | [14-sli07-api-consistency.png](screenshots/14-sli07-api-consistency.png) | 同短码 `999`：stats=200/PV 0，info=404 |
-| SL-01 | [15-sli01.png](screenshots/15-sli01.png) | 阈值探针 `302 302 302 429`；59 秒与跨分钟后各 `302 302 302`；两个相邻分桶 key |
-| SL-08 | [18-long-url.png](screenshots/18-long-url.png) | 3020 字符链接返回 500，响应体含 `Data too long for column 'long_url'` |
-| 回归 | [16-postman-run.png](screenshots/16-postman-run.png) | Postman 集合 01+02：9 请求 / 22 断言全通过 |
+| 冒烟 | [14-smoke.png](screenshots/14-smoke.png) | 生成 `shortCode=8` → 302 → stats/info 的 PV 均为 1 |
+| SL-03 | [15-sli03.png](screenshots/15-sli03.png) | `HTTP/1.1 200` 但 body 为 `code:400` |
+| SL-05 | [16-sli05.png](screenshots/16-sli05.png) | 基线 PV=2；3 次 `/info` 后 PV=5，且 info 自身返回的 PV 依次 2→3→4 |
+| SL-06 | [17-sli06.png](screenshots/17-sli06.png) | 生成 `code:200`，访问返回 `HTTP 200` + `code:999` |
+| SL-07 | [18-sli07-api-consistency.png](screenshots/18-sli07-api-consistency.png) | 同短码 `999`：stats=200/PV 0，info=404 |
+| SL-01 | [19-sli01.png](screenshots/19-sli01.png) | 阈值探针 `302 302 302 429`；59 秒与跨分钟后各 `302 302 302`；两个相邻分桶 key |
+| SL-08 | [22-long-url.png](screenshots/22-long-url.png) | 3020 字符链接返回 500，响应体含 `Data too long for column 'long_url'` |
+| 回归 | [20-postman-run.png](screenshots/20-postman-run.png) | Postman 集合 01+02：9 请求 / 22 断言全通过 |

@@ -110,12 +110,12 @@ newman run postman/shortlink.postman_collection.json -f 01-Smoke -f 02-Exception
 
 | 编号 | 证据 | 结论 |
 |---|---|---|
-| SL-03 | ![sli03](docs/screenshots/11-sli03.png) | HTTP 200 却返回 `code:400` |
-| SL-05 | ![sli05](docs/screenshots/12-sli05.png) | 3 次详情查询把 PV 从 2 抬到 5 |
-| SL-06 | ![sli06](docs/screenshots/13-sli06.png) | 中文别名生成成功，访问返回 `code:999` |
-| SL-07 | ![sli07](docs/screenshots/14-sli07-api-consistency.png) | 同短码 stats=200，info=404 |
-| SL-01 | ![sli01](docs/screenshots/15-sli01.png) | 59 秒与跨分钟后各放行 3 次，两个分桶 key |
-| SL-08 | ![sli08](docs/screenshots/18-long-url.png) | 3020 字符链接返回 500，响应体含 `Data too long for column 'long_url'` |
+| SL-03 | ![sli03](docs/screenshots/15-sli03.png) | HTTP 200 却返回 `code:400` |
+| SL-05 | ![sli05](docs/screenshots/16-sli05.png) | 3 次详情查询把 PV 从 2 抬到 5 |
+| SL-06 | ![sli06](docs/screenshots/17-sli06.png) | 中文别名生成成功，访问返回 `code:999` |
+| SL-07 | ![sli07](docs/screenshots/18-sli07-api-consistency.png) | 同短码 stats=200，info=404 |
+| SL-01 | ![sli01](docs/screenshots/19-sli01.png) | 59 秒与跨分钟后各放行 3 次，两个分桶 key |
+| SL-08 | ![sli08](docs/screenshots/22-long-url.png) | 3020 字符链接返回 500，响应体含 `Data too long for column 'long_url'` |
 
 ## 文档与证据
 
