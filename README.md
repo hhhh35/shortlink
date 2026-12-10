@@ -19,8 +19,8 @@
 - **短码生成**：自增 ID + Base62，`short_code` 唯一索引兜底，支持自定义别名
 - **跳转**：`302` 重定向，缓存未命中回源并写缓存，空值缓存防穿透
 - **统计**：Redis `INCR` 实时计数，`@Scheduled` 定时批量落库，`ON DUPLICATE KEY UPDATE` 保证幂等
-- **限流**：拦截器 + Redis 滑动窗口，按 IP 每分钟限制，阈值可配置
-- **统一异常**：`@RestControllerAdvice` 统一 JSON 响应
+- **限流**：拦截器 + Redis 固定窗口计数（key 按 IP + 分钟分桶，阈值可配置）；已知缺陷 SL-01：窗口边界可放行 2 倍阈值
+- **统一异常**：`@RestControllerAdvice` 统一 JSON 响应；已知缺陷 SL-03：未设置 HTTP 状态码，业务错误一律返回 200
 
 ## 接口
 
@@ -87,10 +87,44 @@ t_link_stats_daily : short_code=1, stat_date=2026-12-05, pv=40202
 
 明细条数与统计 PV 完全相等，验证 Redis 计数 → 定时批量落库链路无丢失、无重复累加（联合唯一索引幂等生效）。
 
+## 接口测试
+
+以接口测试为主线，覆盖 4 个接口的功能、异常与误用场景，并对缓存、统计落库、限流三条链路做一致性验证。
+
+| 项目 | 结果 |
+|---|---|
+| 用例设计 | 46 条（正常 18 / 边界 12 / 异常 10 / 误用 6），Postman 集合可一键回归 |
+| 缺陷 | 8 条（P2 四条、P3 四条），含根因定位与修复建议，见 [docs/bug-list.md](docs/bug-list.md) |
+| 数据一致性 | 压测 4 万次跳转后，访问明细 40202 行 = 统计 PV 40202，无丢失无重复 |
+| 容量边界 | 三轮 `ab` 中位数 1327 QPS / P99 136ms / Failed 0，瓶颈为 2 核 CPU 排队 |
+| 故障注入 | 停 Redis 挂起 60s 返回 500 但 HTTP 200；停 MySQL 挂起 30s 返回 404「短链不存在」 |
+
+回归命令：
+
+```bash
+# Postman 集合回归：只跑冒烟与异常两组（9 请求 / 22 断言），03 组为缺陷复现留着单独执行
+newman run postman/shortlink.postman_collection.json -f 01-Smoke -f 02-Exception
+```
+
+### 缺陷复现实证
+
+| 编号 | 证据 | 结论 |
+|---|---|---|
+| SL-03 | ![sli03](docs/screenshots/11-sli03.png) | HTTP 200 却返回 `code:400` |
+| SL-05 | ![sli05](docs/screenshots/12-sli05.png) | 3 次详情查询把 PV 从 2 抬到 5 |
+| SL-06 | ![sli06](docs/screenshots/13-sli06.png) | 中文别名生成成功，访问返回 `code:999` |
+| SL-07 | ![sli07](docs/screenshots/14-sli07-api-consistency.png) | 同短码 stats=200，info=404 |
+| SL-01 | ![sli01](docs/screenshots/15-sli01.png) | 59 秒与跨分钟后各放行 3 次，两个分桶 key |
+| SL-08 | ![sli08](docs/screenshots/18-long-url.png) | 3020 字符链接返回 500，响应体含 `Data too long for column 'long_url'` |
+
 ## 文档与证据
 
 | 内容 | 位置 |
 |---|---|
+| 接口测试用例集（46 条） | [docs/test-cases.md](docs/test-cases.md) |
+| 缺陷清单（6 条，含复现步骤） | [docs/bug-list.md](docs/bug-list.md) |
+| 接口测试报告 | [docs/test-report.md](docs/test-report.md) |
+| Postman 集合 | [postman/shortlink.postman_collection.json](postman/shortlink.postman_collection.json) |
 | 部署手册（环境、建表、构建、托管、日常运维命令） | [deploy/deploy.md](deploy/deploy.md) |
 | systemd unit 文件 | [deploy/shortlink.service](deploy/shortlink.service) |
 | 压力测试报告（含被证伪的假设） | [docs/pressure-test-report.md](docs/pressure-test-report.md) |
@@ -121,6 +155,11 @@ CPU 瓶颈定位：
 
 | 问题 | 影响 | 计划 |
 |---|---|---|
+| SL-05 详情接口复用跳转逻辑 | `/info` 查询会写访问明细并累加 PV，统计口径被污染 | 拆只读方法，查询不计入 PV |
+| SL-06 自定义别名无字符集校验 | 别名可含中文/特殊字符，生成后访问返回 200 + `code=999`，短链实质不可用 | 校验 `^[a-zA-Z0-9]{1,32}$` + 保留字过滤 |
+| SL-07 查询接口口径不一致 | 不存在的短码，`/stats` 返回 200 + PV 0，`/info` 返回 404 | 统一 404 语义并写入接口规范 |
+| SL-08 `longUrl` 无长度校验 | 超 2048 字符时返回 500，响应体含 `Data too long for column 'long_url'`，外泄表结构 | 入口限长 2048 + 异常信息脱敏 |
+| SL-01 限流为固定窗口 | 跨分钟边界放行 2 倍阈值，不具备精确配额语义 | 改 `ZSET` 滑动窗口或令牌桶 |
 | 访问日志同步 `INSERT` | 每请求一次 DB 写，抬高系统调用与 IO | 改 `@Async` 异步或批量落库 |
 | 全局异常处理器未设 `@ResponseStatus` | HTTP 状态码恒为 200，监控无法按状态码告警 | 对齐状态码与 body 错误码 |
 | Redis 客户端超时沿用默认 60 秒 | 依赖故障时慢失败，易耗尽线程池 | 缩短至 2 秒并做降级回源 |

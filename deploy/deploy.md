@@ -97,6 +97,17 @@ CREATE TABLE IF NOT EXISTS t_link_stats_daily (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='按天统计';
 ```
 
+应用不使用 root 连接，建最小权限账号（与 `application.yml` 保持一致）：
+
+```sql
+CREATE USER IF NOT EXISTS 'appuser'@'localhost' IDENTIFIED WITH mysql_native_password BY 'ShortLink@2026';
+GRANT SELECT, INSERT, UPDATE, DELETE ON shortlink.* TO 'appuser'@'localhost';
+FLUSH PRIVILEGES;
+```
+
+> Windows 本机调试时同样需要执行以上 DDL 与授权，否则启动后报
+> `Access denied for user 'appuser'@'localhost'`。
+
 设计要点：
 
 - `uk_short_code` 唯一索引是短码防重的唯一依据

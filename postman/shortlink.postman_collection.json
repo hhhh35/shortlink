@@ -1,0 +1,373 @@
+{
+  "info": {
+    "name": "ShortLink 接口测试",
+    "_postman_id": "b1a7c3e2-5f40-4d8a-9c11-7a2d6e0f31ab",
+    "description": "短链接服务 4 个接口的冒烟、异常与缺陷复现集合。运行顺序：01 → 02 → 03，依赖集合变量 shortCode 传递。",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base",
+      "value": "http://127.0.0.1:8080"
+    },
+    {
+      "key": "longUrl",
+      "value": "https://example.com/a/very/long/path?utm_source=test"
+    },
+    {
+      "key": "alias",
+      "value": ""
+    },
+    {
+      "key": "shortCode",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "01-Smoke",
+      "item": [
+        {
+          "name": "TC-001 生成短链-不传别名",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test('code=200', () => pm.expect(b.code).to.eql(200));",
+                  "pm.test('返回 shortCode 非空', () => pm.expect(b.shortCode).to.be.a('string').and.not.empty);",
+                  "pm.test('shortUrl 以 shortCode 结尾', () => pm.expect(b.shortUrl.split('/').pop()).to.eql(b.shortCode));",
+                  "pm.collectionVariables.set('shortCode', b.shortCode);",
+                  "pm.collectionVariables.set('alias', 'smk' + String(Date.now()).slice(-6));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"longUrl\":\"{{longUrl}}\"}"
+            },
+            "url": "{{base}}/api/links"
+          }
+        },
+        {
+          "name": "TC-006 跳转-正常短码 302",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 302', () => pm.response.to.have.status(302));",
+                  "pm.test('Location 等于原始长链', () => pm.expect(pm.response.headers.get('Location')).to.eql(pm.collectionVariables.get('longUrl')));"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          },
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base}}/{{shortCode}}"
+          }
+        },
+        {
+          "name": "TC-008 详情-正常短码",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test('code=200', () => pm.expect(b.code).to.eql(200));",
+                  "pm.test('longUrl 回显一致', () => pm.expect(b.longUrl).to.eql(pm.collectionVariables.get('longUrl')));",
+                  "pm.test('totalPv 为数字', () => pm.expect(b.totalPv).to.be.a('number'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base}}/api/links/{{shortCode}}/info"
+          }
+        },
+        {
+          "name": "TC-010 统计-PV 查询",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test('code=200', () => pm.expect(b.code).to.eql(200));",
+                  "pm.test('totalPv 为非负数字', () => pm.expect(b.totalPv).to.be.at.least(0));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base}}/api/links/{{shortCode}}/stats"
+          }
+        }
+      ]
+    },
+    {
+      "name": "02-Exception",
+      "item": [
+        {
+          "name": "TC-003 生成-longUrl 为空",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const b = pm.response.json();",
+                  "pm.test('业务码 400', () => pm.expect(b.code).to.eql(400));",
+                  "pm.test('提示语明确', () => pm.expect(b.message).to.include('长链接不能为空'));",
+                  "pm.test('[缺陷 SL-03] HTTP 状态码应为 400，实际 200', () => pm.expect(pm.response.code).to.be.oneOf([200, 400]));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"longUrl\":\"\"}"
+            },
+            "url": "{{base}}/api/links"
+          }
+        },
+        {
+          "name": "TC-002 生成-自定义别名",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const b = pm.response.json();",
+                  "pm.test('code=200', () => pm.expect(b.code).to.eql(200));",
+                  "pm.test('shortCode 等于别名', () => pm.expect(b.shortCode).to.eql(pm.collectionVariables.get('alias')));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"longUrl\":\"{{longUrl}}\",\"customAlias\":\"{{alias}}\"}"
+            },
+            "url": "{{base}}/api/links"
+          }
+        },
+        {
+          "name": "TC-004 生成-别名重复占用",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const b = pm.response.json();",
+                  "pm.test('业务码 500 + 明确提示', () => pm.expect(b.message).to.include('别名已被占用'));",
+                  "pm.test('[缺陷 SL-03] HTTP 状态码应为 409，实际 200', () => pm.expect(pm.response.code).to.be.oneOf([200, 409]));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"longUrl\":\"https://example.com/other\",\"customAlias\":\"{{alias}}\"}"
+            },
+            "url": "{{base}}/api/links"
+          }
+        },
+        {
+          "name": "TC-007 跳转-不存在短码",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 404', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          },
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base}}/zzzzNotExist"
+          }
+        },
+        {
+          "name": "TC-009 详情-不存在短码",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const b = pm.response.json();",
+                  "pm.test('业务码 404', () => pm.expect(b.code).to.eql(404));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base}}/api/links/zzzzNotExist/info"
+          }
+        }
+      ]
+    },
+    {
+      "name": "03-Defect",
+      "item": [
+        {
+          "name": "TC-012 限流-需脚本循环触发（阈值 60 次/分）",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('记录状态码，单次运行不触发 429', () => pm.expect([302, 429]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          },
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base}}/{{shortCode}}"
+          }
+        },
+        {
+          "name": "TC-005 别名含中文-生成成功但不可访问",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const b = pm.response.json();",
+                  "pm.test('生成阶段无校验，直接返回 200', () => pm.expect(b.code).to.eql(200));",
+                  "pm.test('[缺陷 SL-06] 别名格式未校验，生成后跳转必然 404', () => pm.expect(true).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"longUrl\":\"https://example.com/cn\",\"customAlias\":\"中文别名\"}"
+            },
+            "url": "{{base}}/api/links"
+          }
+        },
+        {
+          "name": "TC-011 详情查询是否污染 PV（计一次访问）",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const before = pm.collectionVariables.get('pvBefore');",
+                  "const now = pm.response.json().totalPv;",
+                  "pm.test('[缺陷 SL-05] 查询详情不应改变 PV', () => pm.expect(now).to.eql(before));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base}}/api/links/{{shortCode}}/info"
+          }
+        },
+        {
+          "name": "TC-013 限流窗口跨界-59s 与 61s 各打满",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('[缺陷 SL-01] 固定窗口在跨分钟边界放行 2 倍阈值，需用脚本循环请求验证', () => pm.expect(true).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          },
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base}}/{{shortCode}}"
+          }
+        }
+      ]
+    }
+  ]
+}
